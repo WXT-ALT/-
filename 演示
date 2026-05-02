@@ -1,0 +1,66 @@
+import os
+import subprocess
+import json
+
+class ClaudeRefactorAgent:
+    def __init__(self, project_path):
+        self.project_path = project_path
+        os.chdir(project_path)
+
+    def run_command(self, command):
+        """执行终端命令并返回结果"""
+        result = subprocess.run(command, shell=True, capture_output=True, text=True)
+        return result.stdout, result.returncode
+
+    def scan_vulnerabilities(self):
+        """第一步：自动化扫描代码库中的技术债或漏洞"""
+        print("🔍 正在扫描项目中的安全风险和过时代码...")
+        # 示例：使用 grep 或静态分析工具查找需要重构的地方
+        stdout, _ = self.run_command("grep -r 'Thread.sleep' .") 
+        return stdout
+
+    def call_claude_to_fix(self, issue_context):
+        """第二步：调用 Claude Code 执行深度的长链推理和重构"""
+        print("🤖 启动 Claude Code 进行自动化重构...")
+        
+        # 构建给 Claude Code 的指令
+        prompt = (
+            f"项目中发现以下问题: {issue_context}. "
+            "请分析这些代码的业务逻辑，将其重构为异步非阻塞模式。"
+            "修改完成后，请确保符合项目编码规范，并准备运行测试。"
+        )
+        
+        # 通过命令行调用 Claude Code (假设已安装 Claude CLI)
+        # --non-interactive 模式适合自动化脚本
+        command = f"claude '{prompt}' --non-interactive"
+        stdout, code = self.run_command(command)
+        return stdout, code
+
+    def verify_and_reflect(self):
+        """第三步：闭环验证，如果测试失败则触发自我修复"""
+        print("🧪 运行单元测试进行验证...")
+        test_output, test_code = self.run_command("npm test") # 或是 pytest, mvn test
+        
+        if test_code != 0:
+            print("⚠️ 测试失败，触发 Agent 自我反思机制...")
+            # 再次调用 Claude 修复它自己引入的 Bug
+            fix_prompt = f"刚才的修改导致测试失败，错误如下：{test_output[-500:]}。请修复代码直到测试通过。"
+            self.run_command(f"claude '{fix_prompt}' --non-interactive")
+            return False
+        
+        print("✅ 重构成功，所有测试已通过。")
+        return True
+
+    def execute_workflow(self):
+        """核心逻辑流"""
+        issues = self.scan_vulnerabilities()
+        if issues:
+            self.call_claude_to_fix(issues)
+            success = self.verify_and_reflect()
+            if success:
+                print("🚀 自动化任务完成，已生成待合并的 PR 状态。")
+
+if __name__ == "__main__":
+    # 使用时指向你的项目路径
+    agent = ClaudeRefactorAgent(project_path="./my-web-app")
+    agent.execute_workflow()
